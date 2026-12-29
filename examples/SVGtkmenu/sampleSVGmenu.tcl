@@ -5,6 +5,7 @@ variable details
 variable sepfolders
 variable t
 variable dtype
+set dtype ""
 set t ".testmenu"
 set ::lang "us"
 destroy $t
@@ -25,6 +26,7 @@ set ::cmenubut ""
 set ::tsubmenu ""
 
 proc exitarm {t mestok} {
+variable rad
 	if {$t == "."} {
 	    set t1 ""
 	} else {
@@ -49,6 +51,7 @@ proc exitarm {t mestok} {
 	    wm resizable $t 1 1
 	    return
 	}
+trace remove variable rad write displaymenu
 #Убураем за собой!!!
 	set allo "[info class instances cbutton] [info class instances ibutton] [info class instances mbutton] [info class instances cmenu]  [info class instances cframe]"
 	foreach {oo} $allo {
@@ -65,47 +68,16 @@ proc exitarm {t mestok} {
 	    }
 	    if {$ind == 0} {
 		if {[string rang [$oo canvas] 0 2] != ".st"} {
-		    $oo destroy
+		    catch {$oo destroy}
 		}
 	    }
 	}
 	destroy $t
 	puts "Example sampleSVGmenu.tcl ended"
-	catch {tk busy forget .dsvg}
+	if {[winfo exist .dsvg]} {
+	    tk busy forget .dsvg
+	}
 	return
-
-#########################
-	foreach {oo} [info class instances cbutton] {
-	    $oo destroy
-	}
-	foreach {oo} [info class instances ibutton] {
-	    $oo destroy
-	}
-	foreach {oo} [info class instances mbutton] {
-	    $oo destroy
-	}
-	foreach {oo} [info class instances cmenu] {
-	    $oo destroy
-	}
-	foreach {oo} [info class instances cframe] {
-	    $oo destroy
-	}
-	if {[info exist ::cmenudf]} {
-	    unset ::cmenudf
-	}
-#	destroy .b
-	wm resizable $t 1 1
-	wm geometry $t $::geo
-	eval wm minsize $t $::min
-	. configure -bg $::bgold
-	wm title . "Следующий пример"
-	if {$t != "."} {
-	    destroy $t
-	}
-	if {$::argc > -1} {
-	    exit
-	}
-	
 }
 
 proc displaymenu {name index op} {
@@ -129,7 +101,7 @@ proc showSubMenu {fm {mtype 0}} {
 	set mplace "canvas"
 	set tekwin $t
     }
-    set ::tsubmenu [cmenu new $tekwin$fm -tongue "0.45 0.5 0.55 5m" -strokewidth 2 -pad 1m -fillnormal snow -stroke gray70 -direction $direct -place $mplace]
+    set ::tsubmenu [cmenu new $tekwin$fm -tongue "0.45 0.5 0.55 5m" -strokewidth 2 -pad 1m -fillnormal snow -stroke gray70 -direction $direct -place $mplace ]
 
     set i 0
 #    foreach hcol  [list Размер Дата Полномочия] {}
@@ -389,7 +361,7 @@ set tt [mc {Extended list}]
     set ch1 [$::cmenubut add separator]
 set tt [mc {Folders and files are separat}]
     set chlast [$::cmenubut add check -text "$tt"  -variable sepfolders]
-    $chlast config -command "puts {Папки и файлы раздельно};"
+    $chlast config -command "puts {Folders and files separeted};"
 
     set ch1 [$::cmenubut add separator]
     set mbut [$::cmenubut add finish]
@@ -404,9 +376,16 @@ set tt [mc {Folders and files are separat}]
 
 proc recreateMenu {} {
     variable rad
+    variable dtype
     variable details
     variable sepfolders
     variable foldersfirst
+    if {![info exists ::dtype]} {
+        set ::dtype ""
+    }
+    if {$::dtype == ""} {
+	return
+    }
     if {$::tsubmenu != ""}  {
 	if {[info class instances cmenu $::tsubmenu] != ""} {
 	    $::tsubmenu destroy
@@ -425,12 +404,12 @@ proc recreateMenu {} {
 	pack .ffff.ffff
     }
     update
-$::mn invoke
+#$::mn invoke
     set foldersfirst $foldersfirst
     set sepfolders $sepfolders
     set details $details
     set rad $rad
-$::mn invoke
+#$::mn invoke
     if {$details == 0} {
 	$::butsub config -state disabled
     } else {
@@ -469,7 +448,13 @@ if {$::lang == "ru"} {
 set wmsg [mbutton new "$t.msg1" -type down -tongue "0.45 0.5 0.55 0" -text "$mes1" -textanchor n -bg $frcol  -state disabled]
 
 pack [$wmsg canvas] -in $t.frame -side top -fill none -expand 0 -padx 1c -pady "5m 0" -anchor nw
-#$wmsg config -bg yellow
+update
+set dd [file dirname [info script]]
+set fsrc [file join $dd sampleSVGmenu.tcl]
+set bsrc [cbutton new "$t.src" -type square -text "Source the GUI" -fontsize 4m -command "sourceScript ._zsrc 0 [set fsrc]"  -textstroke gray0 -textstrokewidth 1 -bg $frcol]
+set ysrc [winfo y [$wmsg canvas]]
+set hmsg [winfo height [$wmsg canvas]]
+place [$bsrc canvas] -in $t  -y [expr {$ysrc - $hmsg / 2}] -relx 0.6
 
 pack [$went canvas] -in $t.frame -side top -fill x -expand 0 -padx 3c -pady 5m -anchor nw
 
@@ -484,11 +469,9 @@ $clfrv pack  -in $t.frame -side top -pady "0 3m" -padx 2c -expand 0 -anchor n
 set ::cmenubut {}
 createConfigMenu $mn ".ffff" up $::tmenu 
 foreach rmbut "up down left right" {
-    set rc1 [cbutton new $t.$rmbut -type radio  -text $rmbut -variable dtype -value $rmbut]
+    set rc1 [cbutton new $t.$rmbut -type radio  -text $rmbut -variable dtype -value $rmbut -command {recreateMenu}]
     $rc1 pack -in $t.clfr -side left -padx "5m" -pady "8m 2m" -fill none -expand 0 -anchor n
-    set cmd  [subst "$rc1 config  -command {puts \"Direction=$rmbut\";recreateMenu}"]
-    eval $cmd
-
+    raise [$rc1 canvas]
 }
 pack [$ch canvas] -in $t.frame -side left -padx "1c 0" -pady "0 0" -anchor nw
 pack [$mn canvas] -in $t.frame -side left -padx "3c 5m" -pady "0 0" -fill x -expand 0 -anchor n 
@@ -499,14 +482,12 @@ set typefb "directory"
 eval "bind $t.frame  <ButtonPress-3> {showContextMenu %W %x %y %X %Y .cont $typefb}"
 update
 trace add variable rad write displaymenu
-if {1} {
 set foldersfirst 1
 set details	0
 set sepfolders	 1
 set sub0 1
 set sub1 1
 set dtype "up"
-}
 set rad release
 focus -force [$went entry]
 set ::tmenu $::tmenu
@@ -518,3 +499,8 @@ if {$details == 0} {
 
 bind .testmenu <Configure> {if {[winfo exist ".testmenu._Busy"] && "%W" == ".testmenu"} {[$::mn config -menu] menuhide}}
 #bind .testmenu <B1-Motion> {event generate .testmenu <Configure>}
+if {[winfo exist .dsvg]} {
+    tk busy hold .dsvg
+} else {
+    set ::listO ""
+}

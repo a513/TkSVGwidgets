@@ -4,9 +4,12 @@ catch {package require tkfe_svg}
 
 package require svgwidgets
 
+if {[package version "tkfe_svg"] != ""} {
+    ::FE::fe_rename
+}
+
 variable ans
 set ans ""
-#set ::initdir "/usr/share/icons"
 set ::initdir [file join [file dirname [info script]] SVGimages]
 
 proc exitxml {t} {
@@ -20,7 +23,6 @@ proc exitxml {t} {
 
 #Главное окно неизменяемое
 	wm resizable $t 0 0
-#	tk busy hold "$t.frame"
 	set werlib [expr {[winfo width $t.c] / 2 - $werlib / 2}]
 	set herlib [expr {[winfo height $t.c] / 4 }]
 	set rr [$erlib place -in $t -x $werlib -y $herlib]
@@ -47,6 +49,12 @@ proc exitxml {t} {
 	    }
 	}
 	destroy $t
+	if {[package version "tkfe_svg"] != ""} {
+	    ::FE::fe_restore
+	}
+	if {[winfo exist .dsvg]} {
+	    tk busy forget .dsvg
+	}
 }
 
 proc seldir {} {
@@ -54,10 +62,8 @@ proc seldir {} {
     set typelist {{"File type" {".svg"} {}}}
     if {[package version "tkfe_svg"] == ""} {
 	after 0 grab release ".__tk_filedialog"
-	set ans [tk_getOpenFile -title "Choose SVG file" -filetypes $typelist -initialdir $::initdir]
-    } else {
-	set ans [::FE::fe_getopenfile -title "Choose SVG file" -filetypes $typelist -initialdir $::initdir]
     }
+    set ans [tk_getOpenFile -title "Choose SVG file" -filetypes $typelist -initialdir $::initdir]
 }
 proc clearcan {w10m} {
     if {[info exist svg2can::gradientIDToToken]} {
@@ -89,16 +95,9 @@ set t ".test"
 destroy $t
 toplevel $t
 
-
-wm state $t withdraw
-wm state $t normal
-
-#####################
-#wm geometry $t [winfo pixels . 10c]x[winfo pixels . 8c]+150+150
 wm geometry $t 600x300+150+150
 wm title $t "View SVG-file"
 wm protocol $t WM_DELETE_WINDOW "exitxml [set t]"
-
 wm geometry . [winfo pixels . 4c]x[winfo pixels . 4c]+50+50
 
 set fr [cbutton new  $t.c -type frame -rx 0 -strokewidth 0 -stroke ""]
@@ -126,22 +125,32 @@ set w15m [winfo fpixels $t.c 15m]
 set yim $w10m
 set xim $w10m
 set iddir [ibutton new $t.c -x $xim -y $yim -text "Select SVG file" -help "You haven't selected a file yet" -height 1.0c -width 1c -command seldir -fontsize 5m]
+set dd [file dirname [info script]]
+set fsrc [file join $dd svgXmlToCan.tcl]
+set bsrc [cbutton new $t.c -x 8c -y $yim -type round -text "Source the GUI" -fontsize 3.0m -height 1c -width 3c -command "sourceScript ._zsrc 0 [set fsrc]" -textstroke gray0 -textstrokewidth 1]
 
 set yim [expr {$yim + $w10m * 2} ]
 
 update
-#set gradCloud [[$fr canvas] gradient create linear -method pad -units bbox -stops { { 0.05 "#87ceeb" 1.00} { 0.17 "#ffffff" 1.00} { 0.29 skyblue 1.00} { 0.87 "#ffffff" 1.00} { 1.00 skyblue 1.00}} -lineartransition {1.00 0.00 0.75 1.00} ]
 set gradCloud [[$fr canvas] gradient create radial -stops {{0 "#00bcd4"} {1 "#c0faff"}} -radialtransition {0.50 0.50 0.50 0.5 0.5}]
-
-$fr config -fillnormal $gradCloud
 
 $fr pack -in $t.main -fill both -expand 1
 set bindcon [bind [$fr canvas] <Configure>]
+update
+$fr config -fillnormal $gradCloud
 bind [$fr canvas] <Configure> ""
 
 foreach {x0 y0 x1 y1} [$t.c bbox all] { $fr config -width [expr {$x1 - $x0 + 200}] -height [expr {$y1 - $y0}] }
 
 set gr1 -1
+$fr onConfigure 500 300
+
+if {[winfo exist .dsvg]} {
+    tk busy hold .dsvg
+} else {
+    set ::listO ""
+}
+
 while {1} {
 #Ждем выбора файла
     vwait ans
@@ -155,20 +164,17 @@ while {1} {
     }
     wm geometry $t 600x300
     foreach  {yim xim ximc} [clearcan $w10m] {break}
-$iddir destroy
-after 0
-update
-set iddir [ibutton new $t.c -x $w10m -y $w10m -text "Select SVG file" -height 1.0c -width 1c -command seldir -fontsize 5m]
+    $iddir destroy
+    set iddir [ibutton new $t.c -x $w10m -y $w10m -text "Select SVG file" -height 1.0c -width 1c -command seldir -fontsize 5m]
     set dirname [file dirname $ans]
     set ::initdir $dirname
-puts "Choose file $ans"
+    puts "Choose file $ans"
     $iddir config -help $ans
     wm title . "File - $ans"
     set listSVG [glob -nocomplain -directory $dirname -types f *.svg]
     set svgim "[lsort $listSVG]"
 
     set img $ans
-#puts "-> $img"
     if {[catch {open $img r} fd]} {
 	set tail [file tail $img]
 	tk_messageBox -icon error -title "Error" -message "Cannot read $tail : $fd"
@@ -192,12 +198,10 @@ puts "Choose file $ans"
 #Кнопку выбора файла на передний план
 	$iddir config -height 1.0c -width 1c -fontsize [$iddir config -fontsize]
 	$t.c raise [$iddir tag]
-#$iddir config -isvg ".test.c [set gr]"
 	foreach {x0 y0 xe ye} [$t.c bbox $gr] {
 	    set wn [expr {($xe - $x0) * 4}]
 	    set hn [expr {($ye - $y0) * 3}]
 	}
-#	  set gr1 [copyGroup $t.c $t.c $gr -x 100 -y 100 -width $wn -height $hn]
 	  set gr1 [svg2can::copyGroup $t.c $t.c $gr -x 100 -y 100 -width 4c -height 3c]
 #Изменение размеров - ширины и высоты
 	set scalex 4
@@ -234,8 +238,6 @@ puts "Choose file $ans"
 	puts "IMG1=$img W1=$w1 w0-$w0 xy=$x$y"
 
 if {0} {
-
-
 	foreach {width height xy} [$t.c itemcget $gr2 -matrix] {
 		foreach {w1 w0} $width {
 puts "IMG=$img W1=$w1 w0-$w0 xy=$xy"
@@ -249,18 +251,12 @@ puts "IMG=$img H0=$h0 H1-$h1"
 	}	
 }
 	set gr3 [svg2can::copyGroup $t.c $t.c $gr2 -x 300 -y 75]
-#puts "GR3=$gr3"
     $t.c delete $gr2 
 #	svg2can::rotateid2angle $t.c $gr3 45
-#puts "GR3=$gr3 ROTATE"
-	
-	
     }
-#puts "bind $bincan"
-
     bind $t.c <Configure> "$bincan"
 
     bind $t.main.vscroll <Enter>  {foreach {x0 y0 x1 y1} [$t.c bbox all] { $fr config -width [expr {$x1 - $x0}] -height [expr {$y1 - $y0}] };.test.c configure -scrollregion [.test.c bbox all]}
     bind $t.main.hscroll <Enter>  {foreach {x0 y0 x1 y1} [$t.c bbox all] { $fr config -width [expr {$x1 - $x0}] -height [expr {$y1 - $y0}] };.test.c configure -scrollregion [.test.c bbox all]}
-
 }
+

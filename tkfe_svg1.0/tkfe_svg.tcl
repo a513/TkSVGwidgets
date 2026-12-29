@@ -2361,6 +2361,7 @@ if {$selit != ""} {
 	all_busy_forget [winfo parent $w]
     }
     catch {destroy $w}
+    set ::FE::data(-widget) ""
 #puts "fereturn: typew=$typew w=$w typefb=$typefb otv=$otv  otv=$otv \$otv=[set [subst $otv]]"
     update
     ::FE::fedeloo
@@ -2390,6 +2391,7 @@ if {$selit != ""} {
 	all_busy_forget [winfo parent $w]
     }
     catch {destroy $w}
+    set ::FE::data(-widget) ""
     variable $otv
     set $otv ""
     ::FE::fedeloo

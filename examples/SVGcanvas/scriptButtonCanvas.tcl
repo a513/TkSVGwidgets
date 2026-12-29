@@ -11,9 +11,12 @@ variable vrc4
 
 variable z1
 variable z2
-
-tk busy hold .dsvg
-
+if {[winfo exist .dsvg]} {
+catch {package require wm}
+    tk busy hold .dsvg
+} else {
+    set ::listO ""
+}
 proc selectwsvg {win x y} {
     puts "$win $x $y"
     set x0 $x
@@ -49,19 +52,25 @@ proc selectwsvg {win x y} {
     puts "Selected svg-widget: $::rid"
 }
 
-proc updategrad {w gr} {
-    variable b1
-    variable clfrv
-    variable went 
-    variable xgrad 
-    variable tkpfr
-    set gg [gengrad::generateGradient $w $gr]
+proc updategrad {obj} {
+    set w [$obj canvas]
+    set gr [$obj config -fillnormal]
+    set oldgr {}
+    if {[svgwidget::valkind $w $gr] == "gradient"} {
+	set gg [gengrad::generateGradient $w $gr]
+	set oldgr [$obj config -fillnormal]
+    } else {
+	set gg [gengrad::generateGradient ]
+    }
     if {$gg == ""} {
 	return
     }
-    update
-    set newgr [eval [$tkpfr canvas] [set gg]]
-    $tkpfr config -fillnormal $newgr
+    set newgr [eval [set w] [set gg]]
+    $obj config -fillnormal $newgr
+    if {$oldgr != ""} {
+	[$obj canvas] gradient delete $oldgr
+	set oldgr {}
+    }
 }
 
 proc folderbrown {canv} {
@@ -117,7 +126,9 @@ proc exitcanvas {t {mestok "XAXA"}} {
 	}
 	destroy $t
 	puts "Example scriptButtonCanvas.tcl ended"
-	tk busy forget .dsvg
+	if {[winfo exist .dsvg]} {
+	    tk busy forget .dsvg
+	}
 	return
 }
 proc createMenu {} {
@@ -134,9 +145,9 @@ proc createMenu {} {
     $menu add radio -text radio1 -variable z1 -value 0
     $menu add radio -text radio2 -variable z1 -value 1
     set mbut [$menu add finish]
-    $mbut config -stroke chocolate
-    $::butm1 config -menu $menu -command "    set z1 0; set z2 1"
     $menu config -state hidden
+    $mbut config -stroke chocolate
+    $::butm1 config -menu $menu
     return $menu
 }
 
@@ -146,14 +157,11 @@ variable t
 set t ".test"
 destroy $t
 toplevel $t
-#wm state $t normal
 
-#####################
 wm geometry $t 800x550+50+50
 wm minsize $t 700 500
 wm title $t "SVG-widgets: all to one canvas with resize"
 
-#tkp::canvas $t.c -bg yellow
 set tkpfr [cbutton new $t.c -type frame -strokewidth 0 -stroke "" -fillnormal yellow]
 #или
 #set tkpfr [cframe new $t.c -type frame -strokewidth 0 -stroke "" -fillnormal yellow]
@@ -204,7 +212,6 @@ set hrect [expr {$hrect + 28 + $dy}]
 set rc5 [cbutton new $t.c -type circle  -text [mc Circle] -x 500 -y $hrect]
 set hrect [expr {$hrect + 28 + $dy}]
 set rc7 [ibutton create Картинка $t.c -width 2c -height 1c -text [mc Image] -pad "1m 1m 1m 1m" -x 470 -y $hrect -image "::tk::icons::error"]
-#set rc7 [ibutton create Group $t.c -width 2c -height 1c -text Картинка -pad "1m 1m 1m 1m" -x 470 -y $hrect -image "::tk::icons::error"]
 set hrect [expr {$hrect + 28 + $dy + 15}]
 set rc6 [cbutton new $t.c -type square  -text [mc Square] -ipad "1m 1m 1m 1m" -x 470 -y $hrect]
 eval  [subst {$rc6 config -command {puts "Квадрат=[set rc6] Правый фрейм=[set clfrv]"}}]
@@ -215,16 +222,17 @@ puts "Квадрат=$rc6"
 [$rc6 canvas] delete $img
 
 if {$svgwidget::tkpath != "::tko::path"} {
-    $tkpfr config -fillnormal gradient25
+    $tkpfr config -fillnormal gradient1
 } else {
     $tkpfr config -fillnormal ::tko::gradient25
 }
 update
 #Кнопка смены драдиента нв основном фрейме
-set xgrad [cbutton new $t.c -type round -x 2m -y 2m  -text [mc "Update gradient"] -command "tk busy hold .test;variable tkpfr;updategrad \[\$tkpfr canvas] \[\$tkpfr config -fillnormal];tk busy forget .test" -width 150 -height 25]
-#$xgrad place -in $t.c -x 2m -y 2m
-#
+set xgrad [cbutton new $t.c -type round -x 2m -y 2m  -text [mc "Update gradient"] -width 150 -height 25 -command {updategrad $tkpfr}]
 
+set dd [file dirname [info script]]
+set fsrc [file join $dd scriptButtonCanvas.tcl]
+set bsrc [cbutton new $t.c -type round -x 550 -y 2m  -text [mc "Source the GUI"] -textstrokewidth 0.5 -fontsize 3.5m -textstroke gray0 -command "sourceScript ._zsrc 0 [set fsrc]" -width 150 -height 25]
 
 set ::butm1 [cbutton new $t.c -x 320 -y 260 -text viewMenu -menu {}]
 
@@ -235,15 +243,15 @@ foreach rmbut "up down left right" {
 }
 
 #.test.c gradient names
+set gradFon [[$b1 canvas] gradient create radial -method pad -units bbox -stops {{0.00 "#00bcd4" 1.00} {0.35 "#fefa1e" 1.00} {0.71 "#dc0e21" 1.00} {1.00 "#87ce71" 1.00}} -radialtransition {0.50 0.50 1.00 0.50 0.50}]
+$tkpfr config -fillnormal $gradFon
 if {$svgwidget::tkpath != "::tko::path"} {
-    $clfrv config -fillnormal gradient29
+    $clfrv config -fillnormal gradient2
 } else {
     $clfrv config -fillnormal ::tko::gradient29
 }
 set gradCloud [[$b1 canvas] gradient create linear -method pad -units bbox -stops { { 0.05 "#87ceeb" 1.00} { 0.17 "#ffffff" 1.00} { 0.29 skyblue 1.00} { 0.87 "#ffffff" 1.00} { 1.00 skyblue 1.00}} -lineartransition {1.00 0.00 0.75 1.00} ]
-#set gradCloud1 [tkp::gradient create linear -method pad -units bbox -stops { { 0.05 "#87ceeb" 1.00} { 0.17 "#ffffff" 1.00} { 0.29 skyblue 1.00} { 0.87 "#ffffff" 1.00} { 1.00 skyblue 1.00}} -lineartransition {1.00 0.00 0.75 1.00} ]
 
-#$b1 config -fillnormal gradient45
 $b1 config -fillnormal $gradCloud
 
 set vrc1 0
@@ -256,4 +264,3 @@ set tg [mc "Are you sure you\nwant to quit?"]
 wm protocol $t WM_DELETE_WINDOW "exitcanvas [set t]  \"[set tg]\""
 focus -force [$went entry]
 set dtype "up"
-createMenu
